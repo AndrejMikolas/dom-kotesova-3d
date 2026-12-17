@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dom Kotešová – 3D model</title>
+<meta name="claude:search" content="Interaktívny 3D model rodinného domu s pozemkom, prístreškom, bránou a záhradou v prehliadači. Model sa dá otáčať, prechádzať sa v ňom pohľadom z očí, kliknutím otvárať dvere, HST portál a bránky, skryť strechu a pozrieť sa na priečky a kúpeľňu, otvoriť sekcionálnu bránu, nastaviť polohu slnka podľa dátumu a času a merať vzdialenosti. Tmavý antracitový panel nad 3D scénou, podobné ako architektonický prehliadač alebo virtuálna prehliadka.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--pan:#262b2f;--pan2:#33393e;--ink:#f2f0ec;--mut:#a9b0b5;--acc:#c98b4f;--line:#454c52}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfd8de;color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{position:fixed;top:12px;left:12px;width:300px;max-height:calc(100% - 24px);overflow:auto;background:var(--pan);border-radius:14px;box-shadow:0 8px 30px #0005;padding:14px 16px 16px}
+#panel h1{font-size:19px;line-height:1.15;margin:0 0 2px;font-weight:700}
+#panel .sub{color:var(--mut);font-size:13px;margin:0 0 10px}
+h2{font-size:13px;font-weight:600;color:var(--acc);margin:14px 0 6px}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#1d1f21;font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1 1 0}
+select{width:100%}
+label.chk{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer}
+label.chk input{width:20px;height:20px;accent-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=date]{font:inherit;font-size:16px;color:var(--ink);background:var(--pan2);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:4px 8px;color-scheme:dark;width:100%}
+.val{color:var(--mut);font-size:13px;display:flex;justify-content:space-between}
+#hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#262b2fe6;padding:8px 14px;border-radius:10px;font-size:13px;color:var(--ink);max-width:calc(100% - 24px);text-align:center;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#262b2f;z-index:5}
+#load div{width:min(320px,80vw)}#load p{margin:0 0 10px;font-size:17px}
+#bar{height:6px;background:#454c52;border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--acc)}
+#toggle{display:none;position:fixed;top:10px;left:10px;z-index:3}
+#panel.hid{display:none}#panel.hid~#toggle,body.ph #toggle{display:block}
+#walkpad{position:fixed;right:14px;bottom:60px;display:none;flex-direction:column;gap:8px}
+#walkpad button{width:64px;height:56px;font-size:22px}
+#mlabel{position:fixed;pointer-events:none;background:var(--acc);color:#1d1f21;font-weight:700;padding:2px 8px;border-radius:6px;font-size:14px;display:none;transform:translate(-50%,-130%)}
+@media(max-width:640px){
+ #panel{top:auto;bottom:0;left:0;width:100%;max-height:52%;border-radius:14px 14px 0 0}
+ #toggle{display:block}
+ #hint{bottom:auto;top:12px;left:auto;right:10px;transform:none;max-width:60%}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load"><div><p>Načítavam 3D model domu…</p><div id="bar"><i></i></div><p id="lt" style="font-size:13px;color:#a9b0b5;margin-top:8px">0 MB</p></div></div>
+<button id="toggle">Ovládanie</button>
+<aside id="panel">
+ <div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><h1>Dom Kotešová</h1><button id="hide" aria-label="Skryť panel" style="min-height:32px;padding:2px 10px">Skryť</button></div>
+ <p class="sub">3D model z Blendera · moderna1, parkovanie 3</p>
+
+ <h2>Pohľad</h2>
+ <select id="cams" aria-label="Pripravené pohľady"><option value="">Pripravené pohľady…</option></select>
+ <div class="row" style="margin-top:6px">
+  <button id="bOrbit" class="on">Otáčanie</button>
+  <button id="bWalk">Prechádzka</button>
+  <button id="bMeasure">Meranie</button>
+ </div>
+
+ <h2>Vrstvy</h2>
+ <div id="layers"></div>
+
+ <h2>Brána</h2>
+ <div class="row"><button id="gOpen">Otvoriť</button><button id="gClose">Zavrieť</button></div>
+ <input id="gT" type="range" min="0" max="1000" value="0" aria-label="Poloha brány">
+
+ <h2>Slnko</h2>
+ <input id="sDate" type="date" aria-label="Dátum">
+ <div class="val"><span>Čas</span><span id="sTv">14:00</span></div>
+ <input id="sT" type="range" min="300" max="1320" step="5" value="840" aria-label="Čas">
+ <div class="val"><span id="sInfo"></span></div>
+ <label class="chk"><input id="shadows" type="checkbox" checked> Tiene</label>
+</aside>
+<div id="walkpad"><button id="wF" aria-label="Dopredu">▲</button><button id="wB" aria-label="Dozadu">▼</button></div>
+<div id="mlabel"></div>
+<div id="cross" style="position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0006;display:none;pointer-events:none"></div>
+<div id="hint">Ťahaj myšou alebo prstom na otáčanie. Kliknutím na dvere, HST portál alebo bránku ich otvoríš.</div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildKitchen } from './kuchyna.js';
+import { buildLivingRoom } from './obyvacka.js';
+{
+const $ = id => document.getElementById(id);
+const mobile = matchMedia('(max-width:640px)').matches || matchMedia('(pointer:coarse)').matches;
+
+// ---------- renderer / scéna
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#cfd8de');
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 3000);
+camera.position.set(25, 18, 30);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 1; controls.maxDistance = 250;
+
+const sun = new THREE.DirectionalLight(0xfff3e0, 3.2);
+sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xdfe8f0, 0x9a9890, 0.45); scene.add(hemi);
+
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// ---------- nebo / prostredie
+new THREE.TextureLoader().load('./env.jpg', t => {
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t; scene.environment = t;
+  scene.environmentIntensity = 0.7; scene.backgroundIntensity = 0.9;
+});
+
+// ---------- model
+const LAYERS = [
+  ['Strecha', 'Strecha a strop', true],
+  ['Interier_priecky', 'Interiér – priečky', true],
+  ['Interier_kupelna', 'Interiér – kúpeľňa', true],
+  ['Kuchyna', 'Interiér – kuchyňa', true],
+  ['Obyvacka', 'Interiér – obývačka a jedáleň', true],
+  ['Rastliny', 'Rastliny a kríky', true],
+  ['Popisy_situacia', 'Popisy sietí (voda, elektro, žumpa…)', false],
+];
+const groups = Object.fromEntries(LAYERS.map(l => [l[0], []]));
+const CAMNAMES = { ulica_vjazd:'Z ulice – vjazd', terasa:'Terasa', sklennik:'Skleník', zahony_domcek:'Záhony a domček', okrasna_zahrada:'Okrasná záhrada', vtaci_pohlad:'Vtáčí pohľad', pristresok:'Prístrešok', vchod:'Vchod', situacia:'Situácia zhora', fasada:'Fasáda', brana_ulica:'Brána z ulice', navsteva:'Státie návštevy', brana_mechanika:'Mechanika brány', anim_vnutri:'Brána zvnútra', anim_ulica:'Brána z ulice, zblízka', interier_zhora:'Interiér zhora (bez strechy)', kuchyna:'Kuchyňa', kuchyna_spajza:'Kuchyňa – vstup do špajze', obyvacka:'Obývačka – gauč a knižnica', obyvacka_tv:'Obývačka – TV stena', jedalen:'Jedáleň' };
+let mixer = null, gateDur = 1, gateT = 0, gateDir = 0;
+const solids = [];             // povrchy pre prechádzku a meranie
+const center = new THREE.Vector3();
+
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const GLB = './dom.glb';
+loader.load(GLB, gltf => {
+  const root = gltf.scene; scene.add(root);
+  const houseBox = new THREE.Box3();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const plant = mats.some(m => m.name.startsWith('.gs_'));
+    const v = o.userData.vrstva || o.parent?.userData?.vrstva;
+    const glass = mats.some(m => m.transparent);
+    o.castShadow = !glass; o.receiveShadow = true;
+    for (const m of mats) {
+      if (m.alphaTest > 0) { m.side = THREE.DoubleSide; m.alphaToCoverage = true; }
+      if (m.transparent) { m.depthWrite = false; m.side = THREE.DoubleSide; }
+    }
+    if (plant) groups.Rastliny.push(o);
+    else if (groups[v]) groups[v].push(o);
+    if (!plant && !glass && v !== 'Popisy_situacia') solids.push(o);
+    if (/^(Stena|Obvod|Atika|Strecha)/i.test(o.name)) houseBox.expandByObject(o);
+  });
+  if (houseBox.isEmpty()) houseBox.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(15, 5, 12));
+  houseBox.getCenter(center);
+  controls.target.copy(center); camera.position.copy(center).add(new THREE.Vector3(18, 14, 24).multiplyScalar(camera.aspect < 1 ? 1.9 : 1)); controls.update();
+  // tieň pokrýva pozemok
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -32; sc.right = sc.top = 32; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix();
+  sun.target.position.copy(center);
+
+  // kamery z Blendera
+  const sel = $('cams');
+  // pohľady do kuchyne (doplnené vo webovom modeli)
+  for (const [n, p, t] of [['Kamera_kuchyna', [2.4, 1.62, -5.2], [2.4, 1.2, -1.6]], ['Kamera_kuchyna_spajza', [1.3, 1.6, -2.4], [4.4, 1.15, -1.95]], ['Kamera_obyvacka', [1.2, 1.55, -4.6], [5.2, 0.9, -6.9]], ['Kamera_obyvacka_tv', [5.2, 1.45, -4.3], [0.6, 1.1, -6.6]], ['Kamera_jedalen', [4.6, 1.6, -5.6], [1.6, 0.8, -3.9]]]) {
+    const c = new THREE.PerspectiveCamera(62); c.name = n; c.position.fromArray(p); c.lookAt(...t); scene.add(c); gltf.cameras.push(c);
+  }
+  gltf.cameras.forEach((c, i) => {
+    const key = c.name.replace(/^Kamera_/, '');
+    const o = document.createElement('option'); o.value = i; o.textContent = CAMNAMES[key] || key.replace(/_/g, ' ');
+    sel.append(o);
+  });
+  sel.onchange = () => { if (sel.value !== '') goCam(gltf.cameras[+sel.value]); sel.value = ''; };
+
+  // animácia brány
+  if (gltf.animations.length) {
+    mixer = new THREE.AnimationMixer(root);
+    for (const clip of gltf.animations) { const a = mixer.clipAction(clip); a.play(); gateDur = Math.max(gateDur, clip.duration); }
+    // reálne otváranie: 1 s pauza na začiatku a 2 s na konci animácie z Blendera
+    mixer.setTime(1.0); gateT = 0;
+  }
+  buildKitchen(root, { solids, groups });
+  buildLivingRoom(root, { solids, groups });
+  setupDoors(root);
+  buildLayers(); setSun();
+  if (matchMedia('(max-width:640px)').matches) { $('panel').classList.add('hid'); document.body.classList.add('ph'); }
+  $('load').remove();
+}, e => {
+  const tot = e.total || 9.2e6;
+  $('bar').firstChild.style.width = Math.min(100, e.loaded / tot * 100) + '%';
+  $('lt').textContent = (e.loaded / 1e6).toFixed(1) + ' z ' + (tot / 1e6).toFixed(1) + ' MB';
+}, err => { $('load').querySelector('p').textContent = 'Model sa nepodarilo načítať: ' + err.message; });
+
+function buildLayers(){
+  $('layers').innerHTML = LAYERS.map(([k, t, on]) => `<label class="chk"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}> ${t}</label>`).join('');
+  for (const inp of $('layers').querySelectorAll('input')) { inp.onchange = () => setLayer(inp.dataset.k, inp.checked); setLayer(inp.dataset.k, inp.checked); }
+}
+function setLayer(k, on){ for (const o of groups[k]) o.visible = on; const i = $('layers').querySelector(`[data-k="${k}"]`); if (i) i.checked = on; }
+
+// ---------- prednastavené pohľady
+const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+let fly = null;
+function goCam(c){
+  setMode('orbit');
+  c.updateWorldMatrix(true, false);
+  const p = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(c.getWorldQuaternion(tmpQ));
+  let t;
+  if (c.isOrthographicCamera) { setLayer('Strecha', false); t = p.clone().add(dir.clone().multiplyScalar(p.y - center.y)); p.copy(t).add(new THREE.Vector3(0, 26, 0.01)); }
+  else {
+    const rc = new THREE.Raycaster(p, dir, 0.5, 80); const h = rc.intersectObjects(solids, false)[0];
+    t = p.clone().add(dir.multiplyScalar(h ? h.distance : 12));
+    if (c.fov) { camera.fov = THREE.MathUtils.clamp(c.fov, 30, 75); camera.updateProjectionMatrix(); }
+  }
+  fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p, t1: t, k: 0 };
+}
+
+// ---------- slnko (Kotešová 49.22 s. š., 18.66 v. d.)
+const LAT = 49.22 * Math.PI / 180, LON = 18.66;
+const NORTH = new THREE.Vector3(0.923, 0, 0.384).normalize(), EAST = new THREE.Vector3(-0.384, 0, 0.923).normalize();
+const pad = n => String(n).padStart(2, '0');
+const today = new Date(); $('sDate').value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+function lastSun(y, m){ const d = new Date(Date.UTC(y, m + 1, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d; }
+function setSun(){
+  const [y, mo, d] = $('sDate').value.split('-').map(Number);
+  const mins = +$('sT').value; $('sTv').textContent = `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  const dst = day >= lastSun(y, 2) && day < lastSun(y, 9);
+  const utcH = mins / 60 - (dst ? 2 : 1);
+  const n = (Date.UTC(y, mo - 1, d) - Date.UTC(y, 0, 0)) / 864e5;
+  const g = 2 * Math.PI / 365 * (n - 1 + (utcH - 12) / 24);
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const ha = ((utcH * 60 + eqt + 4 * LON) / 4 - 180) * Math.PI / 180;
+  const sinAlt = Math.sin(LAT) * Math.sin(decl) + Math.cos(LAT) * Math.cos(decl) * Math.cos(ha);
+  const alt = Math.asin(sinAlt);
+  let az = Math.acos(THREE.MathUtils.clamp((Math.sin(decl) - Math.sin(LAT) * sinAlt) / (Math.cos(LAT) * Math.cos(alt)), -1, 1));
+  if (ha > 0) az = 2 * Math.PI - az;
+  const dir = NORTH.clone().multiplyScalar(Math.cos(az)).addScaledVector(EAST, Math.sin(az)).multiplyScalar(Math.cos(alt)).add(new THREE.Vector3(0, Math.sin(alt), 0));
+  sun.position.copy(center).addScaledVector(dir, 80);
+  const up = Math.max(0, Math.sin(alt));
+  sun.intensity = alt > 0 ? 3.4 * Math.min(1, up * 2.5) : 0;
+  sun.color.setHSL(0.09, 0.6, 0.55 + 0.4 * Math.min(1, up * 2));
+  scene.environmentIntensity = 0.45 + 0.75 * Math.min(1, up * 3);
+  scene.backgroundIntensity = 0.45 + 0.6 * Math.min(1, up * 3);
+  const deg = a => Math.round(a * 180 / Math.PI);
+  $('sInfo').textContent = alt > 0 ? `Výška slnka ${deg(alt)}°, azimut ${deg(az)}°` : 'Slnko je pod obzorom';
+}
+$('sT').oninput = setSun; $('sDate').onchange = setSun;
+$('shadows').onchange = e => { sun.castShadow = e.target.checked; };
+
+// ---------- brána
+$('gOpen').onclick = () => gateDir = 1;
+$('gClose').onclick = () => gateDir = -1;
+$('gT').oninput = e => { gateDir = 0; gateT = e.target.value / 1000; };
+const GATE_OPEN = 8; // s, čistý pohyb brány
+
+// ---------- režimy: otáčanie / prechádzka / meranie
+let mode = 'orbit';
+const hint = $('hint');
+const HINTS = {
+  orbit: 'Ťahaj myšou alebo prstom na otáčanie, koliesko alebo dva prsty na priblíženie. Kliknutím na dvere, HST portál alebo bránku ich otvoríš.',
+  walk: mobile ? 'Ťahaj prstom na rozhliadanie, šípkami vpravo dole kráčaj.' : 'Klikni do scény, potom myšou sa rozhliadaj a kráčaj klávesmi W A S D (Shift = rýchlejšie). Kliknutím na dvere ich otvoríš. Esc uvoľní myš.',
+  measure: 'Klikni na dva body v modeli, ukážem vzdialenosť medzi nimi.',
+};
+function setMode(m){
+  mode = m;
+  for (const [id, k] of [['bOrbit', 'orbit'], ['bWalk', 'walk'], ['bMeasure', 'measure']]) $(id).classList.toggle('on', k === m);
+  controls.enabled = m !== 'walk';
+  $('walkpad').style.display = m === 'walk' && mobile ? 'flex' : 'none';
+  $('cross').style.display = m === 'walk' && !mobile ? 'block' : 'none';
+  hint.textContent = HINTS[m]; hint.style.display = '';
+  if (m !== 'measure') clearMeasure();
+  if (m === 'walk') startWalk(); else if (document.pointerLockElement) document.exitPointerLock();
+}
+$('bOrbit').onclick = () => { if (mode === 'walk') { controls.target.copy(camera.position).add(lookDir().multiplyScalar(5)); } setMode('orbit'); };
+$('bWalk').onclick = () => setMode('walk');
+$('bMeasure').onclick = () => setMode(mode === 'measure' ? 'orbit' : 'measure');
+
+// prechádzka
+const EYE = 1.65, ray = new THREE.Raycaster();
+let yaw = 0, pitch = 0; const keys = {};
+function lookDir(){ return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); }
+function groundAt(p){
+  ray.set(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0)); ray.far = 6;
+  const h = ray.intersectObjects(solids, false)[0];
+  return h ? h.point.y : null;
+}
+function startWalk(){
+  if (fly) { camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; }
+  // štart: bod, na ktorý sa práve pozerám, na zemi
+  const t = controls.target.clone();
+  const back = camera.position.clone().sub(t); back.y = 0;
+  const p = t.clone().addScaledVector(back.normalize(), Math.min(1.5, camera.position.distanceTo(t)));
+  const g = groundAt(new THREE.Vector3(p.x, Math.min(p.y, t.y) + 0.2, p.z)); p.y = (g ?? 0) + EYE;
+  const d = t.clone().sub(p); yaw = Math.atan2(d.x, -d.z); pitch = 0;
+  camera.position.copy(p);
+  camera.fov = 65; camera.updateProjectionMatrix();
+}
+canvas.addEventListener('click', e => {
+  if (mode === 'measure') { measureClick(e); return; }
+  if (mode === 'walk' && document.pointerLockElement === canvas) { doorAt(0, 0, true); return; }
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const r = canvas.getBoundingClientRect();
+  const hit = doorAt((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1, true);
+  if (!hit && mode === 'walk' && !mobile && !document.pointerLockElement) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (_) {} }
+});
+// kurzor ruky nad dverami
+let hoverT = 0;
+canvas.addEventListener('pointermove', e => {
+  if (mode === 'measure' || document.pointerLockElement || e.buttons) return;
+  const now = performance.now(); if (now - hoverT < 90) return; hoverT = now;
+  const r = canvas.getBoundingClientRect();
+  canvas.style.cursor = doorAt((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1, false) ? 'pointer' : '';
+});
+document.addEventListener('mousemove', e => {
+  if (mode !== 'walk' || document.pointerLockElement !== canvas) return;
+  yaw += e.movementX * 0.0022; pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.4, 1.4);
+});
+let tp = null;
+canvas.addEventListener('pointerdown', e => { if (mode === 'walk' && (mobile || e.pointerType !== 'mouse' || !document.pointerLockElement)) tp = [e.clientX, e.clientY]; });
+addEventListener('pointermove', e => {
+  if (!tp || mode !== 'walk' || document.pointerLockElement) return;
+  yaw -= (e.clientX - tp[0]) * 0.005; pitch = THREE.MathUtils.clamp(pitch + (e.clientY - tp[1]) * 0.005, -1.4, 1.4); tp = [e.clientX, e.clientY];
+});
+addEventListener('pointerup', () => tp = null);
+addEventListener('keydown', e => { keys[e.code] = true; });
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [id, k] of [['wF', 'KeyW'], ['wB', 'KeyS']]) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => keys[k] = false);
+}
+function walkStep(dt){
+  const f = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw)), r = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+  const mv = new THREE.Vector3();
+  if (keys.KeyW || keys.ArrowUp) mv.add(f); if (keys.KeyS || keys.ArrowDown) mv.sub(f);
+  if (keys.KeyD || keys.ArrowRight) mv.add(r); if (keys.KeyA || keys.ArrowLeft) mv.sub(r);
+  if (mv.lengthSq()) {
+    mv.normalize();
+    const step = (keys.ShiftLeft || keys.ShiftRight ? 3.2 : 1.4) * dt;
+    // náraz do steny: lúče vo výške kolien a hrudníka
+    let blocked = false;
+    for (const hgt of [-1.2, -0.4]) {
+      ray.set(camera.position.clone().add(new THREE.Vector3(0, hgt, 0)), mv); ray.far = step + 0.3;
+      if (ray.intersectObjects(solids, false).length) { blocked = true; break; }
+    }
+    if (!blocked) camera.position.addScaledVector(mv, step);
+  }
+  const g = groundAt(new THREE.Vector3(camera.position.x, camera.position.y - EYE + 0.45, camera.position.z));
+  if (g !== null) camera.position.y += (g + EYE - camera.position.y) * Math.min(1, dt * 10);
+  camera.lookAt(camera.position.clone().add(lookDir()));
+}
+
+// meranie
+const mPts = []; let mLine = null, mDots = [];
+const mMat = new THREE.LineBasicMaterial({ color: 0xc98b4f, depthTest: false });
+const dotGeo = new THREE.SphereGeometry(0.05, 12, 8), dotMat = new THREE.MeshBasicMaterial({ color: 0xc98b4f, depthTest: false });
+let downAt = null;
+canvas.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+function measureClick(e){
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return; // otáčanie, nie klik
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); ray.far = 500;
+  const vis = solids.filter(o => o.visible && (!o.parent || o.parent.visible));
+  const h = ray.intersectObjects(vis, false)[0]; if (!h) return;
+  if (mPts.length === 2) clearMeasure();
+  mPts.push(h.point.clone());
+  const d = new THREE.Mesh(dotGeo, dotMat); d.position.copy(h.point); d.renderOrder = 10; scene.add(d); mDots.push(d);
+  if (mPts.length === 2) {
+    mLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts), mMat); mLine.renderOrder = 10; scene.add(mLine);
+    const dist = mPts[0].distanceTo(mPts[1]), dy = Math.abs(mPts[0].y - mPts[1].y);
+    $('mlabel').textContent = `${dist.toFixed(2)} m` + (dy > 0.05 ? ` (výška ${dy.toFixed(2)} m)` : '');
+    $('mlabel').style.display = 'block';
+  }
+}
+function clearMeasure(){ mPts.length = 0; for (const d of mDots) scene.remove(d); mDots = []; if (mLine) scene.remove(mLine); mLine = null; $('mlabel').style.display = 'none'; }
+function placeLabel(){
+  if (!mLine) return;
+  const m = mPts[0].clone().add(mPts[1]).multiplyScalar(0.5).project(camera);
+  const l = $('mlabel'); l.style.left = (m.x + 1) / 2 * innerWidth + 'px'; l.style.top = (1 - m.y) / 2 * innerHeight + 'px';
+  l.style.visibility = m.z < 1 ? 'visible' : 'hidden';
+}
+
+// ---------- dvere, okná a bránky, ktoré sa dajú otvoriť kliknutím
+// swing: krídlo sa otáča okolo zvislého pántu; tilt: sklopenie okolo spodnej hrany; slide: HST posun.
+// hinge = bod pántu [x, z] (súradnice webového modelu), into = smer otvárania (dovnútra).
+const DOORS = [
+  { name: 'Vchodové dvere', parts: ['S_vstup_kridlo', 'S_vstup_madlo', 'S_vstup_sklo'], type: 'swing', hinge: [6.81, -0.22], into: [0, -1], angle: 95 },
+  { name: 'Dvere do technickej miestnosti', parts: ['S_technicka_kridlo', 'S_technicka_madlo'], type: 'swing', hinge: [9.67, -0.22], into: [0, -1], angle: 95 },
+  { name: 'HST portál', parts: ['T_posuvne_k0', 'T_posuvne_sklo0'], type: 'slide', move: [1.40, 0, 0.09] },
+  { name: 'Balkónové dvere – krídlo pri dome', parts: ['T_spalna_k0', 'T_spalna_sklo0'], type: 'swing', hinge: [7.48, -8.93], into: [1, 0], angle: 90 },
+  { name: 'Balkónové dvere – druhé krídlo', parts: ['T_spalna_B_'], type: 'swing', hinge: [7.48, -10.28], into: [1, 0], angle: 90 },
+  { name: 'Okno v kúpeľni (sklopenie)', parts: ['T_dvere_k0', 'T_dvere_sklo'], type: 'tilt', pivot: [6.72, 0.10, -7.85], axis: [1, 0, 0], into: [0, 0, 1], angle: 8 },
+  { name: 'Vstup do špajze (dvierka kuchynskej linky)', parts: ['K_spajza_dvere'], type: 'swing', hinge: [3.90, -2.383], into: [-1, 0], angle: 95 },
+  { name: 'Bránka pre peších', parts: ['Branka_ulica_ram', 'Branka_ulica_pricka', 'Branka_ulica_madlo', 'Branka_ulica_kluka'], type: 'swing', hinge: [-6.19, 0.50], into: [1, 0], angle: 100 },
+  { name: 'Brána pre návštevu – ľavé krídlo', parts: ['Brana_navsteva_kridlo_a'], type: 'swing', hinge: [-3.97, -13.27], into: [1, 0], angle: 95 },
+  { name: 'Brána pre návštevu – pravé krídlo', parts: ['Brana_navsteva_kridlo_b', 'Brana_navsteva_kluka'], type: 'swing', hinge: [-3.97, -16.05], into: [1, 0], angle: 95 },
+];
+const doorPivots = [];
+// balkónové dvere: dvojkrídlové bez stredového stĺpika - krídlo k0 sa zúži po stred otvoru
+// a druhé krídlo vznikne jeho zrkadlením (pevné sklo a stĺpik sa skryjú)
+function balconyDoubleLeaf(root){
+  const all = []; root.traverse(o => { if (o.isMesh) all.push(o); });
+  const hide = all.filter(o => /^T_spalna_(stlpik1|sklo1)/.test(o.name));
+  const leaf = all.filter(o => /^T_spalna_(k0|sklo0)/.test(o.name));
+  if (!leaf.length) return;
+  for (const o of hide) { o.visible = false; o.userData.noPick = true; const i = solids.indexOf(o); if (i >= 0) solids.splice(i, 1); }
+  const H = -8.93, E = -10.28, C = (H + E) / 2;
+  const box = new THREE.Box3(); for (const o of leaf) box.expandByObject(o);
+  const f = (H - C) / (H - box.min.z);
+  const T = (z) => new THREE.Matrix4().makeTranslation(0, 0, z);
+  const S = new THREE.Matrix4().multiplyMatrices(T(H), new THREE.Matrix4().makeScale(1, 1, f)).multiply(T(-H));
+  const Mi = new THREE.Matrix4().multiplyMatrices(T(C), new THREE.Matrix4().makeScale(1, 1, -1)).multiply(T(-C));
+  for (const o of leaf) {
+    o.parent.updateMatrixWorld(true);
+    const w = new THREE.Matrix4().multiplyMatrices(S, o.matrixWorld);
+    const pinv = new THREE.Matrix4().copy(o.parent.matrixWorld).invert();
+    o.matrix.multiplyMatrices(pinv, w); o.matrix.decompose(o.position, o.quaternion, o.scale);
+    const c = o.clone(); c.name = 'T_spalna_B_' + o.name;
+    const wc = new THREE.Matrix4().multiplyMatrices(Mi, w);
+    c.matrix.multiplyMatrices(pinv, wc); c.matrix.decompose(c.position, c.quaternion, c.scale);
+    o.parent.add(c); if (solids.includes(o)) solids.push(c);
+  }
+}
+function setupDoors(root){
+  balconyDoubleLeaf(root);
+  const all = []; root.traverse(o => { if (o.isMesh) all.push(o); });
+  for (const d of DOORS) {
+    const objs = all.filter(o => d.parts.some(p => o.name.startsWith(p)));
+    if (!objs.length) { console.warn('Nenašiel som', d.name); continue; }
+    const box = new THREE.Box3(); for (const o of objs) box.expandByObject(o);
+    const pv = new THREE.Group(); pv.name = 'pivot_' + d.name;
+    let axis = new THREE.Vector3(0, 1, 0), sign = 1;
+    if (d.type === 'swing') {
+      pv.position.set(d.hinge[0], 0, d.hinge[1]);
+      const c = box.getCenter(new THREE.Vector3()).sub(pv.position); c.y = 0;   // vektor pánt -> krídlo
+      const n = new THREE.Vector3(d.into[0], 0, d.into[1]);
+      sign = Math.sign(new THREE.Vector3().crossVectors(axis, c).dot(n)) || 1;
+    } else if (d.type === 'tilt') {
+      pv.position.fromArray(d.pivot); axis = new THREE.Vector3().fromArray(d.axis);
+      const c = box.getCenter(new THREE.Vector3()).sub(pv.position);
+      sign = Math.sign(new THREE.Vector3().crossVectors(axis, c).dot(new THREE.Vector3().fromArray(d.into))) || 1;
+    }
+    root.add(pv); pv.updateMatrixWorld(true);
+    for (const o of objs) pv.attach(o);
+    pv.userData.door = { ...d, axis, sign, t: 0, dir: 0 };
+    doorPivots.push(pv);
+  }
+}
+const doorRay = new THREE.Raycaster();
+function doorAt(x, y, toggle){
+  if (!doorPivots.length) return false;
+  doorRay.setFromCamera(new THREE.Vector2(x, y), camera); doorRay.far = 120;
+  const h = doorRay.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && !h.object.userData.noPick);
+  if (!h) return false;
+  let o = h.object; while (o && !o.userData.door) o = o.parent;
+  if (!o) return false;
+  if (toggle) { const st = o.userData.door; st.dir = st.t > 0.5 || st.dir > 0 ? -1 : 1; }
+  return true;
+}
+function stepDoors(dt){
+  for (const pv of doorPivots) {
+    const st = pv.userData.door; if (!st.dir) continue;
+    st.t = THREE.MathUtils.clamp(st.t + st.dir * dt / (st.type === 'slide' ? 2.2 : 1.3), 0, 1);
+    if (st.t === 0 || st.t === 1) st.dir = 0;
+    const e = st.t * st.t * (3 - 2 * st.t);
+    if (st.type === 'slide') {
+      const a = Math.min(1, e / 0.2), b = Math.max(0, (e - 0.2) / 0.8);    // najprv odsadiť, potom posunúť
+      pv.position.set(st.move[0] * b, 0.01 * a, st.move[2] * a);
+    } else {
+      pv.quaternion.setFromAxisAngle(st.axis, st.sign * THREE.MathUtils.degToRad(st.angle) * e);
+    }
+  }
+}
+
+// mobil: panel skrývanie
+$('toggle').onclick = () => { $('panel').classList.toggle('hid'); document.body.classList.toggle('ph', $('panel').classList.contains('hid')); };
+$('hide').onclick = () => { $('panel').classList.add('hid'); document.body.classList.add('ph'); };
+
+// ---------- slučka
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (fly) {
+    fly.k = Math.min(1, fly.k + dt / 1.4); const s = fly.k * fly.k * (3 - 2 * fly.k);
+    camera.position.lerpVectors(fly.p0, fly.p1, s); controls.target.lerpVectors(fly.t0, fly.t1, s);
+    if (fly.k >= 1) fly = null;
+  }
+  if (mixer) {
+    if (gateDir) { gateT = THREE.MathUtils.clamp(gateT + gateDir * dt / GATE_OPEN, 0, 1); if (gateT === 0 || gateT === 1) gateDir = 0; $('gT').value = gateT * 1000; }
+    mixer.setTime(1.0 + gateT * GATE_OPEN);
+  }
+  stepDoors(dt);
+  if (mode === 'walk') walkStep(dt); else controls.update();
+  placeLabel();
+  renderer.render(scene, camera);
+});
+}
+</script>
+</body>
+</html>
