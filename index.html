@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dom Kotešová – 3D model</title>
-<meta name="claude:search" content="Interaktívny 3D model rodinného domu s pozemkom, prístreškom, bránou a záhradou v prehliadači. Model sa dá otáčať, prechádzať sa v ňom pohľadom z očí, kliknutím otvárať dvere, HST portál a bránky, skryť strechu a pozrieť sa na priečky a kúpeľňu, otvoriť sekcionálnu bránu, nastaviť polohu slnka podľa dátumu a času a merať vzdialenosti. Tmavý antracitový panel nad 3D scénou, podobné ako architektonický prehliadač alebo virtuálna prehliadka.">
+<meta name="claude:search" content="Interaktívny 3D model rodinného domu s pozemkom, prístreškom, bránou a záhradou v prehliadači. Model sa dá otáčať, prechádzať sa v ňom pohľadom z očí, kliknutím otvárať dvere, HST portál a bránky, spúšťať vonkajšie žalúzie s natáčaním lamiel, zapínať vonkajšie osvetlenie a pozrieť sa na dom v noci, skryť strechu a pozrieť sa na priečky a kúpeľňu, otvoriť sekcionálnu bránu, nastaviť polohu slnka podľa dátumu a času a merať vzdialenosti. Tmavý antracitový panel nad 3D scénou, podobné ako architektonický prehliadač alebo virtuálna prehliadka.">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
@@ -67,17 +67,33 @@ input[type=date]{font:inherit;font-size:16px;color:var(--ink);background:var(--p
  <div class="row"><button id="gOpen">Otvoriť</button><button id="gClose">Zavrieť</button></div>
  <input id="gT" type="range" min="0" max="1000" value="0" aria-label="Poloha brány">
 
+ <h2>Vonkajšie žalúzie</h2>
+ <select id="zSel" aria-label="Ktoré žalúzie ovládať"><option value="*">Všetky žalúzie</option></select>
+ <div class="row" style="margin-top:6px"><button id="zUp" aria-label="Vytiahnuť hore">▲ Hore</button><button id="zStop" aria-label="Zastaviť">■ Stop</button><button id="zDown" aria-label="Spustiť dole">▼ Dole</button></div>
+ <div class="val"><span>Spustenie</span><span id="zPv">0 %</span></div>
+ <input id="zP" type="range" min="0" max="100" value="0" aria-label="Spustenie žalúzií">
+ <div class="val"><span>Natočenie lamiel</span><span id="zTv">otvorené</span></div>
+ <input id="zT" type="range" min="0" max="100" value="0" aria-label="Natočenie lamiel">
+ <div class="row" style="margin-top:6px"><button id="zShade">Letné tienenie: juh a západ</button></div>
+
  <h2>Slnko</h2>
  <input id="sDate" type="date" aria-label="Dátum">
  <div class="val"><span>Čas</span><span id="sTv">14:00</span></div>
- <input id="sT" type="range" min="300" max="1320" step="5" value="840" aria-label="Čas">
+ <input id="sT" type="range" min="0" max="1435" step="5" value="840" aria-label="Čas">
  <div class="val"><span id="sInfo"></span></div>
  <label class="chk"><input id="shadows" type="checkbox" checked> Tiene</label>
+ <div class="row" style="margin-top:4px"><button id="tEve">Súmrak</button><button id="tNight">Noc 22:00</button><button id="tDay">Deň 14:00</button></div>
+
+ <h2>Vonkajšie osvetlenie</h2>
+ <label class="chk"><input id="lAuto" type="checkbox" checked> Zapínať automaticky po zotmení</label>
+ <div id="lGroups"></div>
+ <div class="row" style="margin-top:6px"><button id="lOn">Všetko zapnúť</button><button id="lOff">Všetko vypnúť</button></div>
+ <div class="val"><span id="lInfo"></span></div>
 </aside>
 <div id="walkpad"><button id="wF" aria-label="Dopredu">▲</button><button id="wB" aria-label="Dozadu">▼</button></div>
 <div id="mlabel"></div>
 <div id="cross" style="position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0006;display:none;pointer-events:none"></div>
-<div id="hint">Ťahaj myšou alebo prstom na otáčanie. Kliknutím na dvere, HST portál alebo bránku ich otvoríš.</div>
+<div id="hint">Ťahaj myšou alebo prstom na otáčanie. Kliknutím na dvere, HST portál alebo bránku ich otvoríš, kliknutím na žalúziu ju spustíš alebo vytiahneš.</div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module">
@@ -87,6 +103,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildKitchen } from './kuchyna.js';
 import { buildLivingRoom } from './obyvacka.js';
+import { buildBlinds, blinds, setBlind, stopBlind, toggleBlind, stepBlinds } from './zaluzie.js';
+import { buildLights, LIGHT_GROUPS, lightState, setLightGroup, setLightAuto, setAllLights, setDark, isLit } from './svetla.js';
 {
 const $ = id => document.getElementById(id);
 const mobile = matchMedia('(max-width:640px)').matches || matchMedia('(pointer:coarse)').matches;
@@ -127,6 +145,7 @@ const LAYERS = [
   ['Interier_kupelna', 'Interiér – kúpeľňa', true],
   ['Kuchyna', 'Interiér – kuchyňa', true],
   ['Obyvacka', 'Interiér – obývačka a jedáleň', true],
+  ['Zaluzie', 'Vonkajšie žalúzie', true],
   ['Rastliny', 'Rastliny a kríky', true],
   ['Popisy_situacia', 'Popisy sietí (voda, elektro, žumpa…)', false],
 ];
@@ -186,6 +205,10 @@ loader.load(GLB, gltf => {
   }
   buildKitchen(root, { solids, groups });
   buildLivingRoom(root, { solids, groups });
+  buildBlinds(root, { groups }); setupBlindUI();
+  // materiály s jemnou emisiou (biely interiér) – v noci sa stlmia spolu s okolím
+  root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() && !emiMats.includes(m)) { m.userData.emi0 = m.emissiveIntensity; emiMats.push(m); } });
+  buildLights(root, scene); setupLightUI();
   setupDoors(root);
   buildLayers(); setSun();
   if (matchMedia('(max-width:640px)').matches) { $('panel').classList.add('hid'); document.body.classList.add('ph'); }
@@ -227,8 +250,14 @@ const pad = n => String(n).padStart(2, '0');
 const today = new Date(); $('sDate').value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 function lastSun(y, m){ const d = new Date(Date.UTC(y, m + 1, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d; }
 function setSun(){
-  const [y, mo, d] = $('sDate').value.split('-').map(Number);
   const mins = +$('sT').value; $('sTv').textContent = `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+  const { alt, az } = solar(mins);
+  const dir = NORTH.clone().multiplyScalar(Math.cos(az)).addScaledVector(EAST, Math.sin(az)).multiplyScalar(Math.cos(alt)).add(new THREE.Vector3(0, Math.sin(alt), 0));
+  setSunFrom(alt, az, dir);
+}
+// poloha slnka pre zvolený dátum a čas (min od polnoci, miestny čas SEČ/SELČ)
+function solar(mins){
+  const [y, mo, d] = $('sDate').value.split('-').map(Number);
   const day = new Date(Date.UTC(y, mo - 1, d));
   const dst = day >= lastSun(y, 2) && day < lastSun(y, 9);
   const utcH = mins / 60 - (dst ? 2 : 1);
@@ -241,17 +270,30 @@ function setSun(){
   const alt = Math.asin(sinAlt);
   let az = Math.acos(THREE.MathUtils.clamp((Math.sin(decl) - Math.sin(LAT) * sinAlt) / (Math.cos(LAT) * Math.cos(alt)), -1, 1));
   if (ha > 0) az = 2 * Math.PI - az;
-  const dir = NORTH.clone().multiplyScalar(Math.cos(az)).addScaledVector(EAST, Math.sin(az)).multiplyScalar(Math.cos(alt)).add(new THREE.Vector3(0, Math.sin(alt), 0));
+  return { alt, az };
+}
+function setSunFrom(alt, az, dir){
   sun.position.copy(center).addScaledVector(dir, 80);
   const up = Math.max(0, Math.sin(alt));
   sun.intensity = alt > 0 ? 3.4 * Math.min(1, up * 2.5) : 0;
   sun.color.setHSL(0.09, 0.6, 0.55 + 0.4 * Math.min(1, up * 2));
-  scene.environmentIntensity = 0.45 + 0.75 * Math.min(1, up * 3);
-  scene.backgroundIntensity = 0.45 + 0.6 * Math.min(1, up * 3);
+  // súmrak: od +6° nad obzorom po -8° pod obzorom (koniec občianskeho/nautického súmraku) sa okolie stmieva do noci
+  const altD = alt * 180 / Math.PI, tw = THREE.MathUtils.clamp((altD + 8) / 14, 0, 1), f = 0.04 + 0.96 * tw * tw;
+  scene.environmentIntensity = (0.45 + 0.75 * Math.min(1, up * 3)) * f;
+  scene.backgroundIntensity = (0.45 + 0.6 * Math.min(1, up * 3)) * Math.max(f, 0.04);
+  hemi.intensity = 0.45 * f; hemi.color.setHSL(0.58, 0.35 * (1 - tw), 0.9);
+  for (const m of emiMats) m.emissiveIntensity = m.userData.emi0 * f;
+  renderer.toneMappingExposure = 1.0 + 0.25 * (1 - tw);
+  setDark(altD < -1);
   const deg = a => Math.round(a * 180 / Math.PI);
-  $('sInfo').textContent = alt > 0 ? `Výška slnka ${deg(alt)}°, azimut ${deg(az)}°` : 'Slnko je pod obzorom';
+  $('sInfo').textContent = alt > 0 ? `Výška slnka ${deg(alt)}°, azimut ${deg(az)}°` : altD > -8 ? 'Súmrak – slnko je pod obzorom' : 'Noc';
+  if (typeof syncLightUI === 'function') syncLightUI();
 }
 $('sT').oninput = setSun; $('sDate').onchange = setSun;
+// súmrak = 25 min po západe slnka v zvolený deň, noc = 22:00
+function duskTime(){ for (let m = 720; m < 1380; m += 5) if (solar(m).alt < 0) return m + 25; return 1260; }
+for (const [id, t] of [['tEve', duskTime], ['tNight', () => 1320], ['tDay', () => 840]]) $(id).onclick = () => { $('sT').value = t(); setSun(); };
+const emiMats = [];
 $('shadows').onchange = e => { sun.castShadow = e.target.checked; };
 
 // ---------- brána
@@ -264,7 +306,7 @@ const GATE_OPEN = 8; // s, čistý pohyb brány
 let mode = 'orbit';
 const hint = $('hint');
 const HINTS = {
-  orbit: 'Ťahaj myšou alebo prstom na otáčanie, koliesko alebo dva prsty na priblíženie. Kliknutím na dvere, HST portál alebo bránku ich otvoríš.',
+  orbit: 'Ťahaj myšou alebo prstom na otáčanie, koliesko alebo dva prsty na priblíženie. Kliknutím na dvere, HST portál alebo bránku ich otvoríš, kliknutím na žalúziu ju spustíš alebo vytiahneš.',
   walk: mobile ? 'Ťahaj prstom na rozhliadanie, šípkami vpravo dole kráčaj.' : 'Klikni do scény, potom myšou sa rozhliadaj a kráčaj klávesmi W A S D (Shift = rýchlejšie). Kliknutím na dvere ich otvoríš. Esc uvoľní myš.',
   measure: 'Klikni na dva body v modeli, ukážem vzdialenosť medzi nimi.',
 };
@@ -400,6 +442,8 @@ const DOORS = [
   { name: 'Vstup do špajze (dvierka kuchynskej linky)', parts: ['K_spajza_dvere'], type: 'swing', hinge: [3.90, -2.383], into: [-1, 0], angle: 95 },
   { name: 'Bránka pre peších', parts: ['Branka_ulica_ram', 'Branka_ulica_pricka', 'Branka_ulica_madlo', 'Branka_ulica_kluka'], type: 'swing', hinge: [-6.19, 0.50], into: [1, 0], angle: 100 },
   { name: 'Brána pre návštevu – ľavé krídlo', parts: ['Brana_navsteva_kridlo_a'], type: 'swing', hinge: [-3.97, -13.27], into: [1, 0], angle: 95 },
+  { name: 'Záhradný domček – ľavé krídlo', parts: ['Domcek_dvere_0', 'Domcek_kluka'], type: 'swing', hinge: [16.615, 0.24], into: [-1, 0], angle: 100 },
+  { name: 'Záhradný domček – pravé krídlo', parts: ['Domcek_dvere_1'], type: 'swing', hinge: [16.615, -1.14], into: [-1, 0], angle: 100 },
   { name: 'Brána pre návštevu – pravé krídlo', parts: ['Brana_navsteva_kridlo_b', 'Brana_navsteva_kluka'], type: 'swing', hinge: [-3.97, -16.05], into: [1, 0], angle: 95 },
 ];
 const doorPivots = [];
@@ -459,6 +503,7 @@ function doorAt(x, y, toggle){
   doorRay.setFromCamera(new THREE.Vector2(x, y), camera); doorRay.far = 120;
   const h = doorRay.intersectObjects(scene.children, true).find(h => h.object.isMesh && h.object.visible && !h.object.userData.noPick);
   if (!h) return false;
+  if (h.object.userData.blind) { if (toggle) toggleBlind(h.object.userData.blind); return true; }
   let o = h.object; while (o && !o.userData.door) o = o.parent;
   if (!o) return false;
   if (toggle) { const st = o.userData.door; st.dir = st.t > 0.5 || st.dir > 0 ? -1 : 1; }
@@ -479,6 +524,47 @@ function stepDoors(dt){
   }
 }
 
+// ---------- vonkajšie žalúzie (geometria a pohyb v zaluzie.js)
+const selBlinds = () => $('zSel').value === '*' ? blinds : blinds.filter(b => b.id === $('zSel').value);
+const tiltTxt = v => v < 3 ? 'otvorené' : v > 97 ? 'zatvorené' : v + ' %';
+function setupBlindUI(){
+  for (const b of blinds) { const o = document.createElement('option'); o.value = b.id; o.textContent = b.name; $('zSel').append(o); }
+  $('zUp').onclick = () => { for (const b of selBlinds()) setBlind(b, { target: 0 }); };
+  $('zDown').onclick = () => { for (const b of selBlinds()) setBlind(b, { target: 1 }); };
+  $('zStop').onclick = () => { for (const b of selBlinds()) stopBlind(b); };
+  $('zP').oninput = e => { for (const b of selBlinds()) setBlind(b, { target: e.target.value / 100 }); $('zPv').textContent = e.target.value + ' %'; };
+  $('zT').oninput = e => { for (const b of selBlinds()) setBlind(b, { tilt: e.target.value / 100 }); $('zTv').textContent = tiltTxt(+e.target.value); };
+  $('zSel').onchange = () => { const b = selBlinds()[0]; if (b) { $('zT').value = Math.round(b.userTilt * 100); $('zTv').textContent = tiltTxt(+$('zT').value); } };
+  // letné tienenie: južná (-x) a západná (-z, terasa s HST) fasáda spustené, lamely privreté na 60 %
+  $('zShade').onclick = () => {
+    for (const b of blinds) setBlind(b, (b.n[0] < 0 || b.n[1] < 0) ? { target: 1, tilt: 0.6 } : { target: 0 });
+    $('zT').value = 60; $('zTv').textContent = tiltTxt(60);
+  };
+}
+function syncBlindUI(){
+  if (document.activeElement === $('zP')) return;
+  const sel = selBlinds(); if (!sel.length) return;
+  const v = Math.round(sel.reduce((a, b) => a + b.pos, 0) / sel.length * 100);
+  if (+$('zP').value !== v) { $('zP').value = v; $('zPv').textContent = v + ' %'; }
+}
+
+// ---------- vonkajšie osvetlenie (svietidlá v svetla.js)
+function setupLightUI(){
+  $('lGroups').innerHTML = LIGHT_GROUPS.map(([k, t]) => `<label class="chk"><input type="checkbox" data-l="${k}" checked> ${t}</label>`).join('');
+  for (const inp of $('lGroups').querySelectorAll('input')) inp.onchange = () => { setLightGroup(inp.dataset.l, inp.checked); syncLightUI(); };
+  $('lAuto').onchange = e => { setLightAuto(e.target.checked); syncLightUI(); };
+  $('lOn').onclick = () => { setAllLights(true); syncLightUI(); };
+  $('lOff').onclick = () => { setAllLights(false); syncLightUI(); };
+  syncLightUI();
+}
+function syncLightUI(){
+  if (!$('lGroups').children.length) return;
+  const st = lightState(); $('lAuto').checked = st.auto;
+  for (const inp of $('lGroups').querySelectorAll('input')) inp.checked = st.on[inp.dataset.l];
+  const n = LIGHT_GROUPS.filter(g => isLit(g[0])).length;
+  $('lInfo').textContent = st.auto && !st.dark ? 'Je deň – svetlá sa zapnú po západe slnka' : n ? `Svieti ${n} z ${LIGHT_GROUPS.length} okruhov` : 'Všetky svetlá sú vypnuté';
+}
+
 // mobil: panel skrývanie
 $('toggle').onclick = () => { $('panel').classList.toggle('hid'); document.body.classList.toggle('ph', $('panel').classList.contains('hid')); };
 $('hide').onclick = () => { $('panel').classList.add('hid'); document.body.classList.add('ph'); };
@@ -497,6 +583,7 @@ renderer.setAnimationLoop(() => {
     mixer.setTime(1.0 + gateT * GATE_OPEN);
   }
   stepDoors(dt);
+  stepBlinds(dt); syncBlindUI();
   if (mode === 'walk') walkStep(dt); else controls.update();
   placeLabel();
   renderer.render(scene, camera);
