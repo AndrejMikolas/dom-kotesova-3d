@@ -1,4 +1,4 @@
-// Vonkajšie elektrické žalúzie (lamely Z90, antracit RAL 7016) na všetkých oknách, balkónových dverách a HST.
+// Vonkajšie elektrické žalúzie (lamely Z90, antracit RAL 7016) na oknách (okrem technickej miestnosti), balkónových dverách a HST.
 // Box je vsadený do 200 mm zateplenia EPS nad oknom, čelo boxu je v rovine fasády (podomietkový/fasádny box).
 // Vodiace lišty sú v ostení medzi rámom okna a fasádou. Súradnice webového modelu (m), dec 2026.
 // Obvodová stena v modeli: 300 mm murivo + 200 mm EPS (obrys 14,90 × 11,40 m je so zateplením),
@@ -10,12 +10,12 @@ import * as THREE from 'three';
 const OPENINGS = [
   { id: 'S_kuchyna', name: 'Kuchyňa – okno do ulice', ax: 'x', a0: 1.650, a1: 2.650, y0: 0.80, y1: 2.30, face: 0, n: [0, 1] },
   { id: 'S_sklad', name: 'Špajza', ax: 'x', a0: 4.625, a1: 5.225, y0: 1.55, y1: 2.30, face: 0, n: [0, 1] },
-  { id: 'S_wc', name: 'WC', ax: 'x', a0: 8.690, a1: 9.290, y0: 1.55, y1: 2.30, face: 0, n: [0, 1] },
+  // okno technickej miestnosti (S_wc) žalúziu nemá
   { id: 'S_izba103', name: 'Izba 1.03', ax: 'x', a0: 11.190, a1: 12.990, y0: 0.80, y1: 2.30, face: 0, n: [0, 1] },
   { id: 'E_izba104', name: 'Izba 1.04', ax: 'z', a0: -6.700, a1: -4.900, y0: 0.80, y1: 2.30, face: 14.90, n: [1, 0] },
   { id: 'N_satnik', name: 'Šatník', ax: 'x', a0: 12.500, a1: 13.500, y0: 1.55, y1: 2.30, face: -11.40, n: [0, -1] },
   { id: 'T_spalna', name: 'Spálňa – balkónové dvere', ax: 'z', a0: -10.350, a1: -8.850, y0: 0.00, y1: 2.30, face: 7.25, n: [-1, 0] },
-  { id: 'T_dvere', name: 'Kúpeľňa – okno na terasu', ax: 'x', a0: 6.300, a1: 7.150, y0: 0.00, y1: 2.30, face: -8.05, n: [0, -1] },
+  { id: 'T_dvere', name: 'Kúpeľňa – okno na terasu', ax: 'x', a0: 6.300, a1: 7.150, y0: 0.905, y1: 2.30, face: -8.05, n: [0, -1] },
   { id: 'T_posuvne', name: 'HST portál (obývačka)', ax: 'x', a0: 1.000, a1: 4.000, y0: 0.00, y1: 2.30, face: -8.05, n: [0, -1] },
   { id: 'W_obyvacka', name: 'Obývačka – okno na západ', ax: 'z', a0: -5.100, a1: -3.100, y0: 0.80, y1: 2.30, face: 0, n: [-1, 0] },
   { id: 'W_kuchyna', name: 'Kuchyňa – bočné okno', ax: 'z', a0: -2.400, a1: -1.000, y0: 0.90, y1: 1.50, face: 0, n: [-1, 0] },
